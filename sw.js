@@ -2,7 +2,7 @@
    It saves the app files, the map outlines and the fonts on the first visit,
    so the app opens without internet afterwards.
    Change VERSION whenever you change any file, so installed copies refresh. */
-const VERSION = 'waypoint-v1';
+const VERSION = 'waypoint-v2';
 
 // Files of the app itself.
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];

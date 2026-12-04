@@ -365,10 +365,10 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
   });
 
   // Example trips shown the first time the page opens.
-  var SAMPLE_VISITED = ['FR', 'IT', 'JP', 'US', 'BR', 'EG'];
-  var SAMPLE_WISH = ['NZ', 'PE'];
-  var SAMPLE_DATES = { FR: ['2023-06-14'], JP: ['2022-10-20', '2024-04-02'], US: ['2019-08-05'] };
-  var SAMPLE_CITIES = ['FR:Paris', 'FR:Lyon', 'IT:Rome', 'IT:Milan'];
+  var SAMPLE_VISITED = [];
+  var SAMPLE_WISH = [];
+  var SAMPLE_DATES = {};
+  var SAMPLE_CITIES = [];
 
   // Cities are stored as 'CC:Name' text, for example 'GR:Athens'.
   // The built-in list below is written by hand: larger European cities, roughly biggest first.
@@ -521,7 +521,7 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; mar
       }
     } catch (err) { /* storage unavailable or damaged: start fresh */ }
     var sampleVisited = new Set(known(SAMPLE_VISITED));
-    return { visited: sampleVisited, wish: new Set(known(SAMPLE_WISH)), dates: cleanDates(SAMPLE_DATES, sampleVisited), cities: new Set(SAMPLE_CITIES), sample: true };
+    return { visited: sampleVisited, wish: new Set(known(SAMPLE_WISH)), dates: cleanDates(SAMPLE_DATES, sampleVisited), cities: new Set(SAMPLE_CITIES), sample: false };
   }
 
   function save() {
