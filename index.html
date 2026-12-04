@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6F8F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1319" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Waypoint">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Waypoint</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Basic reset (the Claude page viewer adds this for you; on your own site you add it yourself) */
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; font-size: 14px; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+</style>
+<style>
+/* Layout: summary strip on top, the map as the main piece, and a side column
+   (add by name, continents, wish list, backup). One column on phones, two from 960px. */
+:root {
+  --sea: #E7EFF3;
+  --land: #C6D2DA;
+  --land-hover: #AEBEC9;
+  --visited: #0F7B6C;
+  --wish: #D99A1E;
+  --on-wish: #2B1C00;
+  --bg: #F6F8F9;
+  --surface: #FFFFFF;
+  --fg: #14232C;
+  --muted: #5A6D78;
+  --line: #D7E0E5;
+  --accent: #0F7B6C;
+  --on-accent: #FFFFFF;
+  --danger: #B3402F;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sea: #0F1C24;
+    --land: #2B3C47;
+    --land-hover: #3B505E;
+    --visited: #3FC8AC;
+    --wish: #E7B04A;
+    --bg: #0A1319;
+    --surface: #121F28;
+    --fg: #E6EEF2;
+    --muted: #93A6B2;
+    --line: #223442;
+    --accent: #3FC8AC;
+    --on-accent: #06201B;
+    --danger: #F08A78;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --sea: #0F1C24;
+  --land: #2B3C47;
+  --land-hover: #3B505E;
+  --visited: #3FC8AC;
+  --wish: #E7B04A;
+  --bg: #0A1319;
+  --surface: #121F28;
+  --fg: #E6EEF2;
+  --muted: #93A6B2;
+  --line: #223442;
+  --accent: #3FC8AC;
+  --on-accent: #06201B;
+  --danger: #F08A78;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+/* Header */
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; letter-spacing: -0.01em; margin: 0; }
+.lede { margin: 2px 0 0; color: var(--muted); }
+
+/* Summary strip */
+.stats { display: grid; gap: 14px; grid-template-columns: 1fr; }
+.big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.num { font-family: var(--font-display); font-weight: 700; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent); }
+.of { color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--visited); transition: width .3s; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+/* Notes and buttons */
+.note { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.btn {
+  font: inherit; font-weight: 500; color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.danger { color: var(--danger); }
+.btn.small { min-height: 36px; padding: 6px 12px; }
+
+/* Main grid */
+.grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 960px) { .grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h2 { font-family: var(--font-display); font-weight: 500; font-size: 1.05rem; margin: 0; }
+
+/* Map toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-weight: 500; color: var(--fg); background: transparent; border: 0; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"].m-visited { background: var(--accent); color: var(--on-accent); }
+.seg button[aria-pressed="true"].m-wish { background: var(--wish); color: var(--on-wish); }
+.zoom { display: inline-flex; align-items: center; gap: 6px; }
+.zoom .btn { min-width: 40px; padding-inline: 0; font-size: 1.1rem; line-height: 1; }
+.zoom output { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Map */
+#mapwrap { border-radius: 10px; overflow: hidden; background: var(--sea); }
+#stage { overflow: auto; background: var(--sea); overscroll-behavior: contain; }
+#map { display: block; width: 100%; height: auto; }
+#map path { fill: var(--land); stroke: var(--sea); stroke-width: .7px; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .15s; }
+#map path:hover { fill: var(--land-hover); }
+#map path.wish { fill: var(--wish); }
+#map path.visited { fill: var(--visited); }
+#map path.visited:hover, #map path.wish:hover { opacity: .85; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: .85rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.readout { margin: 0; min-height: 1.5em; font-weight: 500; }
+.maperror { padding: 24px; color: var(--danger); }
+
+/* Add by name */
+.addform { display: flex; gap: 8px; }
+.addform input { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+.hint { margin: 0; color: var(--muted); font-size: .85rem; min-height: 1.3em; }
+
+/* Continent lists */
+.cont { border-top: 1px solid var(--line); }
+.cont:first-of-type { border-top: 0; }
+.cont summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 500; }
+.cont summary::-webkit-details-marker { display: none; }
+.cont summary > span:first-child::before {
+  content: ""; display: inline-block; width: .42em; height: .42em; margin-right: .7em;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .15s; vertical-align: .1em;
+}
+.cont[open] summary > span:first-child::before { transform: rotate(45deg); }
+.tally { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 12px; }
+.empty { margin: 0; color: var(--muted); font-size: .9rem; }
+.chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); padding-left: 12px; min-height: 34px; font-size: .9rem; }
+.chip.visited { border-color: var(--visited); }
+.chip.wish { border-color: var(--wish); }
+.chip button { font: inherit; color: var(--muted); background: transparent; border: 0; min-width: 34px; min-height: 34px; cursor: pointer; border-radius: 999px; }
+.chip button:hover { color: var(--fg); }
+
+/* Cities */
+.zoom { flex-wrap: wrap; }
+.zoom .btn.txt { min-width: 0; padding-inline: 12px; font-size: .9rem; line-height: 1.2; }
+.cities-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.tools input[type="search"] { flex: 1 1 220px; min-width: 0; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+.tools .check { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.tools .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.citylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 16px; padding-bottom: 12px; }
+.city { display: flex; align-items: center; gap: 8px; min-height: 38px; min-width: 0; cursor: pointer; }
+.city input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.city .cname { min-width: 0; overflow-wrap: anywhere; }
+.city .cpop { margin-left: auto; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.backup input[type="file"] { max-width: 100%; font: inherit; color: var(--fg); }
+
+/* Trip dates */
+.chip button.pick { color: var(--fg); min-width: 0; padding: 0 6px 0 0; text-align: left; }
+.chip .when { color: var(--muted); font-size: .8rem; }
+.chip.sel { background: var(--line); }
+.trips { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.trips[hidden] { display: none; }
+.trips h3 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1rem; }
+.trips ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.trips li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.trips li:first-child { border-top: 0; }
+.trips li button { font: inherit; font-size: .85rem; color: var(--muted); background: transparent; border: 0; min-height: 36px; padding: 0 8px; cursor: pointer; }
+.trips li button:hover { color: var(--danger); }
+.trips .addform input { background: var(--surface); }
+
+/* Backup */
+.backup summary { cursor: pointer; font-weight: 500; min-height: 40px; display: flex; align-items: center; }
+.backup textarea { width: 100%; min-height: 110px; margin-top: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.foot { color: var(--muted); font-size: .85rem; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+
+<main class="wrap">
+  <header>
+    <h1>Waypoint</h1>
+    <p class="lede">Tap a country to mark where you have been. Tap a visited country in the list to add trip dates.</p>
+  </header>
+
+  <section class="stats" aria-label="Summary">
+    <div class="big">
+      <span class="num" id="count">0</span>
+      <span class="of">of <span id="total">0</span> countries and territories visited</span>
+    </div>
+    <div class="bar" id="progress" role="progressbar" aria-label="Share of the map visited" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="barfill"></span></div>
+    <dl class="facts">
+      <div><dt>Share of map</dt><dd id="pct">0%</dd></div>
+      <div><dt>Continents</dt><dd id="conts">0 / 0</dd></div>
+      <div><dt>Last trip</dt><dd id="last">&ndash;</dd></div>
+      <div><dt>Cities</dt><dd id="citycount">0</dd></div>
+      <div><dt>Wish list</dt><dd id="wishcount">0</dd></div>
+    </dl>
+  </section>
+
+  <p class="note" id="sample" hidden>
+    <span>These are example trips, so you can see how it works.</span>
+    <button class="btn small" type="button" id="clearSample">Clear examples</button>
+  </p>
+
+  <div class="grid">
+    <section class="panel" aria-label="World map">
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="What a tap marks">
+          <button type="button" class="m-visited" id="modeVisited" aria-pressed="true">Visited</button>
+          <button type="button" class="m-wish" id="modeWish" aria-pressed="false">Wish list</button>
+        </div>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" class="btn" id="zoomOut" aria-label="Zoom out">&minus;</button>
+          <output id="zoomLabel" aria-live="off">100%</output>
+          <button type="button" class="btn" id="zoomIn" aria-label="Zoom in">+</button>
+          <button type="button" class="btn txt" id="zoomEurope">Europe</button>
+          <button type="button" class="btn txt" id="zoomWorld">World</button>
+        </div>
+      </div>
+      <div id="mapwrap">
+        <div id="stage">
+          <svg id="map" role="img" aria-label="World map. Tap a country to mark it." xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i style="background:var(--visited)"></i>Visited</span>
+        <span><i style="background:var(--wish)"></i>Wish list</span>
+        <span><i style="background:var(--land)"></i>Not marked</span>
+      </div>
+      <p class="readout" id="readout" aria-live="polite">Hover over a country, or tap one to mark it.</p>
+    </section>
+
+    <aside class="panel" aria-label="Your places">
+      <form class="addform" id="addform" autocomplete="off">
+        <input id="place" type="text" list="places" placeholder="Add a country by name" aria-label="Country name">
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <datalist id="places"></datalist>
+      <p class="hint" id="addmsg" aria-live="polite">Useful for small countries that are hard to tap.</p>
+
+      <div class="trips" id="trips" hidden>
+        <h3 id="tripsTitle"></h3>
+        <ul id="tripList"></ul>
+        <form class="addform" id="tripForm">
+          <input id="tripDate" type="date" aria-label="Trip date">
+          <button class="btn primary" type="submit">Add date</button>
+        </form>
+        <p class="hint" id="tripMsg" aria-live="polite"></p>
+      </div>
+
+      <h2>By continent</h2>
+      <div id="continents"></div>
+
+      <h2>Wish list</h2>
+      <div class="chips" id="wishchips"></div>
+
+      <details class="backup">
+        <summary>Backup and restore</summary>
+        <p class="hint">Your map is saved as text called JSON. Copy it somewhere safe, or paste a copy here and press Restore.</p>
+        <textarea id="json" aria-label="Backup data" spellcheck="false"></textarea>
+        <div class="row">
+          <button class="btn small" type="button" id="copyJson">Copy</button>
+          <button class="btn small" type="button" id="importJson">Restore</button>
+        </div>
+        <p class="hint" id="bmsg" aria-live="polite"></p>
+      </details>
+
+      <div class="row" style="margin-top:0">
+        <button class="btn small danger" type="button" id="clearAll">Clear all</button>
+      </div>
+      <p class="foot">Saved in this browser on this device only.</p>
+    </aside>
+  </div>
+
+  <section class="panel" id="citiesPanel" aria-label="European cities">
+    <div class="cities-head">
+      <h2>European cities</h2>
+      <span class="hint" id="cityCountText" aria-live="polite"></span>
+    </div>
+    <p class="hint" id="citySource"></p>
+    <div class="tools">
+      <input type="search" id="citySearch" placeholder="Search a city or a country" aria-label="Search cities">
+      <label class="check"><input type="checkbox" id="cityOnly"> Visited only</label>
+    </div>
+    <div id="cityGroups"></div>
+    <details class="backup">
+      <summary>Load the complete list of cities above 40,000</summary>
+      <p class="hint">Download cities15000.zip from download.geonames.org/export/dump, unzip it, and choose the cities15000.txt file here. This page keeps the European cities with more than 40,000 people and shows their populations. The cities you ticked are kept.</p>
+      <div class="row"><input type="file" id="cityFile" accept=".txt,text/plain" aria-label="GeoNames cities file"></div>
+      <p class="hint" id="cityLoadMsg" aria-live="polite"></p>
+    </details>
+  </section>
+  <p class="foot">Map outlines from jsvectormap (MIT licence). City populations from GeoNames, geonames.org (CC BY 4.0).</p>
+</main>
+
+<!-- The map outlines come from the jsvectormap project's world map file.
+     That file registers itself by calling jsVectorMap.addMap(), so we define
+     a tiny stand-in for it first and read the data back out ourselves. -->
+<script>
+  window.jsVectorMap = { maps: {}, addMap: function (name, data) { this.maps[name] = data; } };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsvectormap/1.5.0/maps/world.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ============ 1. DATA ============ */
+  var STORAGE_KEY = 'waypoint-v1';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;   // dates are stored as text like 2024-07-15
+
+  // Which continent each country code (ISO 3166-1 alpha-2) belongs to.
+  var CONTINENTS = {
+    'Africa': 'DZ AO BJ BW BF BI CM CV CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW EH RE YT SH',
+    'Asia': 'AF AM AZ BH BD BT BN KH CN GE IN ID IR IQ IL JP JO KZ KW KG LA LB MY MV MN MM NP KP OM PK PS PH QA SA SG KR LK SY TW TJ TH TL TR TM AE UZ VN YE HK MO',
+    'Europe': 'AL AD AT BY BE BA BG HR CY CZ DK EE FI FR DE GR HU IS IE IT XK KV LV LI LT LU MT MD MC ME NL MK NO PL PT RO RU SM RS SK SI ES SE CH UA GB VA FO GI GG JE IM AX SJ',
+    'North America': 'AG BS BB BZ CA CR CU DM DO SV GD GT HT HN JM MX NI PA KN LC VC TT US GL PR BM KY TC VG VI AW CW SX MQ GP BL MF PM MS AI',
+    'South America': 'AR BO BR CL CO EC GY PY PE SR UY VE FK GF',
+    'Oceania': 'AU FJ KI MH FM NR NZ PW PG WS SB TO TV VU NC PF CK NU GU MP AS TK WF PN NF',
+    'Antarctica': 'AQ TF GS HM BV'
+  };
+  var continentOf = {};
+  Object.keys(CONTINENTS).forEach(function (name) {
+    CONTINENTS[name].split(/\s+/).forEach(function (code) { continentOf[code] = name; });
+  });
+
+  // Example trips shown the first time the page opens.
+  var SAMPLE_VISITED = ['FR', 'IT', 'JP', 'US', 'BR', 'EG'];
+  var SAMPLE_WISH = ['NZ', 'PE'];
+  var SAMPLE_DATES = { FR: ['2023-06-14'], JP: ['2022-10-20', '2024-04-02'], US: ['2019-08-05'] };
+  var SAMPLE_CITIES = ['FR:Paris', 'FR:Lyon', 'IT:Rome', 'IT:Milan'];
+
+  // Cities are stored as 'CC:Name' text, for example 'GR:Athens'.
+  // The built-in list below is written by hand: larger European cities, roughly biggest first.
+  // It can include a few places just under 40,000 and miss some smaller ones.
+  // Loading GeoNames' cities15000.txt replaces it with every European city above 40,000 people.
+  var CITY_KEY = 'waypoint-cities-v1';
+  var STARTER_CITIES = {
+    AL: 'Tirana;Durres;Vlore;Elbasan;Shkoder;Fier;Korce',
+    AT: 'Vienna;Graz;Linz;Salzburg;Innsbruck;Klagenfurt;Villach;Wels;Sankt Polten;Dornbirn;Wiener Neustadt',
+    BA: 'Sarajevo;Banja Luka;Tuzla;Zenica;Mostar;Bijeljina;Prijedor;Brcko;Doboj',
+    BE: 'Brussels;Antwerp;Ghent;Charleroi;Liege;Bruges;Namur;Leuven;Mons;Mechelen;Aalst;La Louviere;Kortrijk;Hasselt;Ostend;Sint-Niklaas;Tournai;Genk;Seraing;Roeselare;Verviers;Mouscron',
+    BG: 'Sofia;Plovdiv;Varna;Burgas;Ruse;Stara Zagora;Pleven;Sliven;Dobrich;Shumen;Pernik;Haskovo;Yambol;Pazardzhik;Blagoevgrad;Veliko Tarnovo;Vratsa;Gabrovo;Asenovgrad;Vidin;Kazanlak',
+    BY: 'Minsk;Gomel;Mogilev;Vitebsk;Grodno;Brest;Bobruisk;Baranovichi;Borisov;Pinsk;Orsha;Mozyr;Soligorsk;Novopolotsk;Lida',
+    CH: 'Zurich;Geneva;Basel;Lausanne;Bern;Winterthur;Lucerne;St. Gallen;Lugano;Biel/Bienne;Thun;Koniz;La Chaux-de-Fonds;Fribourg;Schaffhausen;Vernier;Uster;Emmen',
+    CY: 'Nicosia;Limassol;Larnaca;Paphos',
+    CZ: 'Prague;Brno;Ostrava;Plzen;Liberec;Olomouc;Ceske Budejovice;Hradec Kralove;Usti nad Labem;Pardubice;Zlin;Havirov;Kladno;Most;Opava;Frydek-Mistek;Karvina;Jihlava;Teplice;Decin;Karlovy Vary;Chomutov;Jablonec nad Nisou;Mlada Boleslav;Prostejov;Prerov',
+    DE: 'Berlin;Hamburg;Munich;Cologne;Frankfurt am Main;Stuttgart;Dusseldorf;Leipzig;Dortmund;Essen;Bremen;Dresden;Hanover;Nuremberg;Duisburg;Bochum;Wuppertal;Bielefeld;Bonn;Munster;Mannheim;Karlsruhe;Augsburg;Wiesbaden;Monchengladbach;Gelsenkirchen;Aachen;Braunschweig;Kiel;Chemnitz;Halle (Saale);Magdeburg;Freiburg im Breisgau;Krefeld;Mainz;Lubeck;Erfurt;Oberhausen;Rostock;Kassel;Hagen;Potsdam;Saarbrucken;Hamm;Mulheim an der Ruhr;Ludwigshafen am Rhein;Leverkusen;Oldenburg;Osnabruck;Solingen;Heidelberg;Herne;Neuss;Darmstadt;Paderborn;Regensburg;Ingolstadt;Wurzburg;Furth;Wolfsburg;Offenbach am Main;Ulm;Heilbronn;Pforzheim;Gottingen;Bottrop;Recklinghausen;Reutlingen;Koblenz;Bergisch Gladbach;Bremerhaven;Remscheid;Jena;Erlangen;Moers;Siegen;Hildesheim;Salzgitter;Cottbus;Gutersloh;Kaiserslautern;Witten;Gera;Iserlohn;Zwickau;Schwerin;Esslingen am Neckar;Ludwigsburg;Flensburg;Giessen;Luneburg;Ratingen;Tubingen;Konstanz;Worms;Trier;Bamberg;Bayreuth;Stralsund;Greifswald;Neubrandenburg',
+    DK: 'Copenhagen;Aarhus;Odense;Aalborg;Esbjerg;Randers;Kolding;Horsens;Vejle;Roskilde;Herning;Silkeborg;Naestved;Fredericia;Viborg;Koge;Holstebro;Taastrup',
+    EE: 'Tallinn;Tartu;Narva;Parnu',
+    ES: 'Madrid;Barcelona;Valencia;Seville;Zaragoza;Malaga;Murcia;Palma;Las Palmas de Gran Canaria;Bilbao;Alicante;Cordoba;Valladolid;Vigo;Gijon;Vitoria-Gasteiz;A Coruna;Elche;Granada;Terrassa;Badalona;Oviedo;Cartagena;Sabadell;Jerez de la Frontera;Mostoles;Santa Cruz de Tenerife;Pamplona;Almeria;Alcala de Henares;Fuenlabrada;Leganes;San Sebastian;Getafe;Burgos;Albacete;Santander;Castellon de la Plana;Alcorcon;Logrono;Badajoz;Salamanca;Huelva;Marbella;Lleida;Tarragona;Leon;Cadiz;Jaen;Ourense;Mataro;Algeciras;Torrejon de Ardoz;Parla;Alcobendas;Reus;Barakaldo;Santiago de Compostela;Lugo;Girona;Caceres;Lorca;Talavera de la Reina;Guadalajara;Toledo;Torrevieja;Orihuela;Palencia;Gandia',
+    FI: 'Helsinki;Espoo;Tampere;Vantaa;Oulu;Turku;Jyvaskyla;Lahti;Kuopio;Pori;Kouvola;Joensuu;Lappeenranta;Hameenlinna;Vaasa;Seinajoki;Rovaniemi;Mikkeli;Kotka;Salo;Porvoo;Kokkola;Hyvinkaa;Lohja;Jarvenpaa',
+    FR: 'Paris;Marseille;Lyon;Toulouse;Nice;Nantes;Montpellier;Strasbourg;Bordeaux;Lille;Rennes;Reims;Saint-Etienne;Toulon;Le Havre;Grenoble;Dijon;Angers;Nimes;Villeurbanne;Clermont-Ferrand;Le Mans;Aix-en-Provence;Brest;Tours;Amiens;Limoges;Annecy;Perpignan;Boulogne-Billancourt;Metz;Besancon;Orleans;Saint-Denis;Rouen;Argenteuil;Montreuil;Mulhouse;Caen;Nancy;Roubaix;Tourcoing;Nanterre;Vitry-sur-Seine;Creteil;Avignon;Poitiers;Versailles;Courbevoie;Dunkirk;Pau;La Rochelle;Cannes;Antibes;Calais;Beziers;Ajaccio;Colmar;Troyes;Valence;Quimper;Lorient;Vannes;Saint-Nazaire;Chambery;Niort;Montauban;Narbonne;Arles;Evreux;Saint-Malo;Bayonne;Albi;Beauvais;Chartres;Laval;Belfort;Angouleme;Blois;Bastia',
+    GB: 'London;Birmingham;Glasgow;Liverpool;Bristol;Manchester;Sheffield;Leeds;Edinburgh;Leicester;Coventry;Bradford;Cardiff;Belfast;Nottingham;Kingston upon Hull;Newcastle upon Tyne;Stoke-on-Trent;Southampton;Derby;Portsmouth;Brighton;Plymouth;Northampton;Reading;Luton;Wolverhampton;Bolton;Bournemouth;Norwich;Swindon;Swansea;Southend-on-Sea;Middlesbrough;Peterborough;Cambridge;Huddersfield;Ipswich;Oxford;York;Slough;Poole;Gloucester;Sunderland;Blackpool;Milton Keynes;Telford;Dundee;Aberdeen;Exeter;Colchester;Crawley;Watford;Basildon;Warrington;Newport;Cheltenham;Maidstone;Chelmsford;Wigan;Salford;Blackburn;Preston;Stockport;Oldham;Rotherham;Walsall;West Bromwich;Dudley;Gateshead;Worcester;Lincoln;Bath;Canterbury;Hastings;Eastbourne;Worthing;Basingstoke;Harlow;Stevenage;St Albans;Woking;Carlisle;Durham;Chester;Lancaster;Derry;Lisburn;Inverness;Perth;Stirling;Wrexham;Hartlepool;Darlington;Halifax;Doncaster;Barnsley;Wakefield;Solihull;Birkenhead;Bedford;Rochdale;Burnley;Harrogate;Gillingham;Bracknell',
+    GR: 'Athens;Thessaloniki;Patras;Piraeus;Heraklion;Larissa;Peristeri;Kallithea;Acharnes;Kalamaria;Nikaia;Glyfada;Volos;Ioannina;Chania;Chalcis;Agrinio;Katerini;Kalamata;Serres;Alexandroupoli;Xanthi;Rhodes;Komotini;Kavala;Drama;Veria;Corfu;Trikala;Lamia;Kozani;Rethymno;Tripoli;Chios',
+    HR: 'Zagreb;Split;Rijeka;Osijek;Zadar;Pula;Slavonski Brod;Karlovac;Varazdin;Sibenik;Velika Gorica;Dubrovnik',
+    HU: 'Budapest;Debrecen;Szeged;Miskolc;Pecs;Gyor;Nyiregyhaza;Kecskemet;Szekesfehervar;Szombathely;Szolnok;Tatabanya;Erd;Kaposvar;Veszprem;Bekescsaba;Zalaegerszeg;Sopron;Eger;Nagykanizsa;Dunaujvaros;Hodmezovasarhely',
+    IE: 'Dublin;Cork;Limerick;Galway;Waterford;Drogheda;Swords',
+    IS: 'Reykjavik',
+    IT: 'Rome;Milan;Naples;Turin;Palermo;Genoa;Bologna;Florence;Bari;Catania;Venice;Verona;Messina;Padua;Trieste;Brescia;Taranto;Parma;Prato;Modena;Reggio Calabria;Reggio Emilia;Perugia;Ravenna;Livorno;Cagliari;Foggia;Rimini;Salerno;Ferrara;Sassari;Latina;Giugliano in Campania;Monza;Siracusa;Pescara;Bergamo;Forli;Trento;Vicenza;Terni;Bolzano;Novara;Piacenza;Ancona;Andria;Arezzo;Udine;Cesena;Lecce;Pesaro;La Spezia;Alessandria;Barletta;Pisa;Catanzaro;Pistoia;Lucca;Brindisi;Torre del Greco;Treviso;Busto Arsizio;Como;Marsala;Grosseto;Sesto San Giovanni;Pozzuoli;Varese;Fiumicino;Casoria;Asti;Cinisello Balsamo;Caserta;Gela;Aprilia;Ragusa;Pavia;Cremona;Carpi;Lamezia Terme;Altamura;Imola;Massa;Trapani;Viterbo;Cosenza;Potenza;Afragola;Crotone;Pomezia;Vigevano;Matera;Agrigento;Caltanissetta;Cuneo;Savona;Benevento',
+    LT: 'Vilnius;Kaunas;Klaipeda;Siauliai;Panevezys;Alytus',
+    LU: 'Luxembourg',
+    LV: 'Riga;Daugavpils;Liepaja;Jelgava;Jurmala',
+    MD: 'Chisinau;Tiraspol;Balti;Bender',
+    ME: 'Podgorica;Niksic',
+    MK: 'Skopje;Bitola;Kumanovo;Prilep;Tetovo;Veles;Ohrid',
+    NL: 'Amsterdam;Rotterdam;The Hague;Utrecht;Eindhoven;Groningen;Tilburg;Almere Stad;Breda;Nijmegen;Apeldoorn;Haarlem;Arnhem;Enschede;Amersfoort;Zaandam;Hoofddorp;s-Hertogenbosch;Zoetermeer;Zwolle;Maastricht;Leiden;Dordrecht;Ede;Emmen;Delft;Venlo;Deventer;Alkmaar;Leeuwarden;Sittard;Helmond;Oss;Amstelveen;Hilversum;Heerlen;Hengelo;Roosendaal;Purmerend;Schiedam;Lelystad;Alphen aan den Rijn;Spijkenisse;Gouda;Vlaardingen;Almelo;Assen;Capelle aan den IJssel;Veenendaal;Katwijk;Zeist;Nieuwegein;Hoorn',
+    NO: 'Oslo;Bergen;Trondheim;Stavanger;Drammen;Fredrikstad;Kristiansand;Sandnes;Tromso;Sarpsborg;Skien;Alesund;Sandefjord;Haugesund;Tonsberg;Moss;Porsgrunn;Bodo;Arendal',
+    PL: 'Warsaw;Krakow;Lodz;Wroclaw;Poznan;Gdansk;Szczecin;Bydgoszcz;Lublin;Bialystok;Katowice;Gdynia;Czestochowa;Radom;Torun;Sosnowiec;Kielce;Rzeszow;Gliwice;Zabrze;Olsztyn;Bielsko-Biala;Bytom;Zielona Gora;Rybnik;Ruda Slaska;Opole;Tychy;Gorzow Wielkopolski;Elblag;Plock;Walbrzych;Wloclawek;Tarnow;Chorzow;Koszalin;Kalisz;Legnica;Grudziadz;Jaworzno;Slupsk;Jastrzebie-Zdroj;Nowy Sacz;Jelenia Gora;Siedlce;Myslowice;Konin;Pila;Piotrkow Trybunalski;Inowroclaw;Lubin;Suwalki;Gniezno;Stargard;Glogow;Siemianowice Slaskie;Pabianice;Zamosc;Chelm;Leszno;Pruszkow;Tomaszow Mazowiecki;Lomza;Przemysl',
+    PT: 'Lisbon;Porto;Vila Nova de Gaia;Amadora;Braga;Funchal;Coimbra;Setubal;Almada;Aveiro;Viseu;Guimaraes;Faro;Leiria;Evora;Matosinhos;Barreiro;Odivelas;Seixal;Sintra;Cascais;Oeiras;Maia;Viana do Castelo;Portimao;Santarem;Castelo Branco;Ponta Delgada;Loures',
+    RO: 'Bucharest;Cluj-Napoca;Timisoara;Iasi;Constanta;Craiova;Brasov;Galati;Ploiesti;Oradea;Braila;Arad;Pitesti;Sibiu;Bacau;Targu Mures;Baia Mare;Buzau;Botosani;Satu Mare;Ramnicu Valcea;Drobeta-Turnu Severin;Suceava;Piatra Neamt;Targu Jiu;Targoviste;Focsani;Tulcea;Bistrita;Resita;Slatina;Deva;Alba Iulia;Zalau;Barlad;Giurgiu;Roman;Slobozia;Vaslui;Turda;Medias;Calarasi;Alexandria;Sfantu Gheorghe',
+    RS: 'Belgrade;Novi Sad;Nis;Kragujevac;Subotica;Zrenjanin;Pancevo;Cacak;Novi Pazar;Kraljevo;Smederevo;Leskovac;Valjevo;Krusevac;Vranje;Sabac;Uzice;Sombor;Pozarevac',
+    RU: 'Moscow;Saint Petersburg;Nizhniy Novgorod;Kazan;Samara;Rostov-on-Don;Ufa;Volgograd;Perm;Voronezh;Krasnodar;Saratov;Togliatti;Izhevsk;Ulyanovsk;Yaroslavl;Makhachkala;Tula;Tver;Ivanovo;Bryansk;Kirov;Kursk;Lipetsk;Astrakhan;Cheboksary;Stavropol;Penza;Ryazan;Smolensk;Vladimir;Arkhangelsk;Belgorod;Orenburg;Kaliningrad;Cherepovets;Vologda;Murmansk;Petrozavodsk;Syktyvkar;Novorossiysk;Sochi',
+    SE: 'Stockholm;Gothenburg;Malmo;Uppsala;Vasteras;Orebro;Linkoping;Helsingborg;Jonkoping;Norrkoping;Lund;Umea;Gavle;Boras;Sodertalje;Eskilstuna;Halmstad;Vaxjo;Karlstad;Sundsvall;Ostersund;Trollhattan;Lulea;Borlange;Kristianstad;Kalmar;Skovde;Falun;Karlskrona;Uddevalla',
+    SI: 'Ljubljana;Maribor',
+    SK: 'Bratislava;Kosice;Presov;Zilina;Nitra;Banska Bystrica;Trnava;Martin;Trencin;Poprad;Prievidza;Zvolen',
+    TR: 'Istanbul;Edirne;Tekirdag;Corlu',
+    UA: 'Kyiv;Kharkiv;Odesa;Dnipro;Donetsk;Zaporizhzhia;Lviv;Kryvyi Rih;Mykolaiv;Mariupol;Luhansk;Vinnytsia;Makiivka;Sevastopol;Simferopol;Kherson;Poltava;Chernihiv;Cherkasy;Sumy;Zhytomyr;Khmelnytskyi;Rivne;Chernivtsi;Kropyvnytskyi;Ivano-Frankivsk;Kremenchuk;Ternopil;Lutsk;Bila Tserkva;Kramatorsk;Melitopol;Kerch;Uzhhorod;Berdiansk;Sloviansk;Nikopol;Brovary;Pavlohrad;Mukachevo;Drohobych;Kamianske;Uman;Konotop;Lysychansk;Bakhmut',
+    XK: 'Pristina;Prizren;Ferizaj;Peja;Gjakova;Gjilan;Mitrovica'
+  };
+
+  /* ============ 2. ELEMENTS ============ */
+  function $(id) { return document.getElementById(id); }
+  var el = {
+    svg: $('map'), stage: $('stage'), wrap: $('mapwrap'), readout: $('readout'),
+    count: $('count'), total: $('total'), pct: $('pct'), conts: $('conts'),
+    wishcount: $('wishcount'), bar: $('barfill'), progress: $('progress'),
+    sample: $('sample'), lists: $('continents'), wishchips: $('wishchips'),
+    place: $('place'), places: $('places'), form: $('addform'), addmsg: $('addmsg'),
+    json: $('json'), bmsg: $('bmsg'), modeVisited: $('modeVisited'), modeWish: $('modeWish'),
+    zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomLabel: $('zoomLabel'),
+    trips: $('trips'), tripsTitle: $('tripsTitle'), tripList: $('tripList'),
+    tripForm: $('tripForm'), tripDate: $('tripDate'), tripMsg: $('tripMsg'), last: $('last'),
+    cityGroups: $('cityGroups'), citySearch: $('citySearch'), cityOnly: $('cityOnly'),
+    cityFile: $('cityFile'), cityLoadMsg: $('cityLoadMsg'), citySource: $('citySource'),
+    cityCountText: $('cityCountText'), citycount: $('citycount')
+  };
+
+  /* ============ 3. DRAW THE MAP ============ */
+  var world = window.jsVectorMap && window.jsVectorMap.maps && window.jsVectorMap.maps.world;
+  if (!world || !world.paths) {
+    el.wrap.innerHTML = '<p class="maperror">The map could not load. Check your connection and reload the page.</p>';
+    return;
+  }
+
+  var names = {};   // code -> country name
+  var shapes = {};  // code -> <path> element
+  var group = document.createElementNS(SVG_NS, 'g');
+  el.svg.appendChild(group);
+
+  Object.keys(world.paths).forEach(function (code) {
+    var entry = world.paths[code];
+    var d = typeof entry === 'string' ? entry : entry.path;
+    if (!d) return;
+    var path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('data-code', code);
+    group.appendChild(path);
+    names[code] = (entry && entry.name) || code;
+    shapes[code] = path;
+  });
+
+  var codes = Object.keys(names);
+  var vbW = world.width || 950, vbH = world.height || 500, vbX = 0, vbY = 0;
+  try {
+    var box = group.getBBox();
+    if (box.width > 0 && box.height > 0) {
+      el.svg.setAttribute('viewBox', box.x + ' ' + box.y + ' ' + box.width + ' ' + box.height);
+      vbW = box.width; vbH = box.height; vbX = box.x; vbY = box.y;
+    } else { throw new Error('empty box'); }
+  } catch (err) {
+    el.svg.setAttribute('viewBox', '0 0 ' + vbW + ' ' + vbH);
+  }
+
+  // Keep the map box the height of the whole map, so zooming scrolls inside it.
+  function fitStage() {
+    el.stage.style.height = Math.ceil(el.wrap.clientWidth * vbH / vbW) + 'px';
+  }
+  window.addEventListener('resize', fitStage);
+  fitStage();
+
+  /* ============ 4. STATE AND SAVING ============ */
+  // Two sets of country codes. A place is either visited or on the wish list.
+  var state = load();
+  var mode = 'visited';
+  var selected = null;   // the visited country whose trip dates are being edited
+
+  function known(list) {
+    return (Array.isArray(list) ? list : []).filter(function (c) { return typeof c === 'string' && names[c]; });
+  }
+
+  // Visited cities are a list of 'CC:Name' text; anything that does not look like that is dropped.
+  function cleanCities(list) {
+    return (Array.isArray(list) ? list : []).filter(function (k) {
+      return typeof k === 'string' && /^[A-Z0-9]{2}:.+/.test(k);
+    });
+  }
+
+  // Dates live in an object: { JP: ['2022-10-20', '2024-04-02'], ... }.
+  // Only visited countries can have dates, and bad entries are dropped.
+  function cleanDates(obj, visited) {
+    var out = {};
+    if (obj && typeof obj === 'object') {
+      Object.keys(obj).forEach(function (c) {
+        if (!visited.has(c) || !Array.isArray(obj[c])) return;
+        var list = obj[c].filter(function (d) { return typeof d === 'string' && DATE_RE.test(d); });
+        if (list.length) out[c] = list.sort();
+      });
+    }
+    return out;
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var o = JSON.parse(raw);
+        var visited = new Set(known(o.visited));
+        var wish = new Set(known(o.wish).filter(function (c) { return !visited.has(c); }));
+        return { visited: visited, wish: wish, dates: cleanDates(o.dates, visited), cities: new Set(cleanCities(o.cities)), sample: !!o.sample };
+      }
+    } catch (err) { /* storage unavailable or damaged: start fresh */ }
+    var sampleVisited = new Set(known(SAMPLE_VISITED));
+    return { visited: sampleVisited, wish: new Set(known(SAMPLE_WISH)), dates: cleanDates(SAMPLE_DATES, sampleVisited), cities: new Set(SAMPLE_CITIES), sample: true };
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        visited: Array.from(state.visited), wish: Array.from(state.wish), dates: state.dates, cities: Array.from(state.cities), sample: state.sample
+      }));
+    } catch (err) { /* the map still works for this visit */ }
+  }
+
+  function commit() {
+    // Dates only belong to visited countries, so drop the rest.
+    Object.keys(state.dates).forEach(function (c) { if (!state.visited.has(c)) delete state.dates[c]; });
+    if (selected && !state.visited.has(selected)) selected = null;
+    state.sample = false; save(); render();
+  }
+
+  /* ============ 5. CONTINENT GROUPS ============ */
+  var groups = {};
+  codes.forEach(function (c) {
+    var k = continentOf[c] || 'Other';
+    (groups[k] = groups[k] || []).push(c);
+  });
+  Object.keys(groups).forEach(function (k) {
+    groups[k].sort(function (a, b) { return names[a].localeCompare(names[b]); });
+  });
+  var order = Object.keys(CONTINENTS).concat('Other').filter(function (k) { return groups[k] && groups[k].length; });
+  var realContinents = order.filter(function (k) { return k !== 'Other'; }).length;
+
+  var sections = {};
+  order.forEach(function (name) {
+    var d = document.createElement('details');
+    d.className = 'cont';
+    var s = document.createElement('summary');
+    var title = document.createElement('span');
+    title.textContent = name === 'Other' ? 'Other regions' : name;
+    var tally = document.createElement('span');
+    tally.className = 'tally';
+    s.appendChild(title); s.appendChild(tally);
+    var chips = document.createElement('div');
+    chips.className = 'chips';
+    d.appendChild(s); d.appendChild(chips);
+    el.lists.appendChild(d);
+    sections[name] = { d: d, tally: tally, chips: chips };
+  });
+
+  codes.slice().sort(function (a, b) { return names[a].localeCompare(names[b]); }).forEach(function (c) {
+    var o = document.createElement('option');
+    o.value = names[c];
+    el.places.appendChild(o);
+  });
+
+  /* ============ 6. DRAW THE PAGE FROM THE STATE ============ */
+  function makeButton(label, aria, action, code) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.setAttribute('aria-label', aria);
+    b.setAttribute('data-action', action);
+    b.setAttribute('data-code', code);
+    return b;
+  }
+
+  function makeChip(code, kind) {
+    var s = document.createElement('span');
+    s.className = 'chip ' + kind;
+    if (kind === 'visited') {
+      // The name is a button: tapping it opens the trip dates editor.
+      var pick = makeButton(names[code], 'Trip dates for ' + names[code], 'select', code);
+      pick.className = 'pick';
+      var when = lastTripLabel(code);
+      if (when) {
+        var w = document.createElement('span');
+        w.className = 'when';
+        w.textContent = ' · ' + when;
+        pick.appendChild(w);
+      }
+      s.appendChild(pick);
+      if (code === selected) s.classList.add('sel');
+    } else {
+      var label = document.createElement('span');
+      label.textContent = names[code];
+      s.appendChild(label);
+      s.appendChild(makeButton('✓', 'Mark ' + names[code] + ' as visited', 'promote', code));
+    }
+    s.appendChild(makeButton('×', 'Remove ' + names[code], 'remove', code));
+    return s;
+  }
+
+  function emptyNote(text) {
+    var p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = text;
+    return p;
+  }
+
+  // Turn '2024-07-15' into 'Jul 2024' (short) or '15 Jul 2024' (long), in the viewer's language.
+  function fmt(dateStr, long) {
+    var d = new Date(dateStr + 'T00:00:00');
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString(undefined, long ? { day: 'numeric', month: 'short', year: 'numeric' } : { month: 'short', year: 'numeric' });
+  }
+
+  // Dates are kept sorted, so the last one is the most recent trip.
+  function lastTripLabel(code) {
+    var list = state.dates[code];
+    if (!list || !list.length) return '';
+    return fmt(list[list.length - 1], false) + (list.length > 1 ? ' (+' + (list.length - 1) + ')' : '');
+  }
+
+  function latestTrip() {
+    var best = null;
+    Object.keys(state.dates).forEach(function (c) {
+      var list = state.dates[c];
+      var d = list[list.length - 1];
+      if (!best || d > best.date) best = { code: c, date: d };
+    });
+    return best;
+  }
+
+  function renderTrips() {
+    if (!selected || !state.visited.has(selected)) { el.trips.hidden = true; return; }
+    el.trips.hidden = false;
+    el.tripsTitle.textContent = names[selected] + ' · trips';
+    el.tripList.replaceChildren();
+    var list = state.dates[selected] || [];
+    if (!list.length) {
+      var none = document.createElement('li');
+      none.className = 'empty';
+      none.textContent = 'No dates yet.';
+      el.tripList.appendChild(none);
+    }
+    list.forEach(function (d) {
+      var li = document.createElement('li');
+      var text = document.createElement('span');
+      text.textContent = fmt(d, true);
+      var rm = makeButton('Remove', 'Remove ' + fmt(d, true), 'removeDate', selected);
+      rm.setAttribute('data-date', d);
+      li.appendChild(text); li.appendChild(rm);
+      el.tripList.appendChild(li);
+    });
+  }
+
+  function render() {
+    // Map colors
+    codes.forEach(function (c) {
+      shapes[c].classList.toggle('visited', state.visited.has(c));
+      shapes[c].classList.toggle('wish', state.wish.has(c));
+    });
+
+    // Summary numbers
+    var n = state.visited.size, total = codes.length;
+    var pct = total ? n / total * 100 : 0;
+    var reached = order.filter(function (k) {
+      return k !== 'Other' && groups[k].some(function (c) { return state.visited.has(c); });
+    }).length;
+    el.count.textContent = n;
+    el.total.textContent = total;
+    el.pct.textContent = (pct > 0 && pct < 10 ? pct.toFixed(1) : Math.round(pct)) + '%';
+    el.conts.textContent = reached + ' / ' + realContinents;
+    el.wishcount.textContent = state.wish.size;
+    el.bar.style.width = pct + '%';
+    el.progress.setAttribute('aria-valuenow', Math.round(pct));
+
+    // Continent lists
+    order.forEach(function (name) {
+      var sec = sections[name];
+      var mine = groups[name].filter(function (c) { return state.visited.has(c); });
+      sec.tally.textContent = mine.length + ' / ' + groups[name].length;
+      sec.chips.replaceChildren();
+      if (!mine.length) sec.chips.appendChild(emptyNote('Nothing marked yet.'));
+      mine.forEach(function (c) { sec.chips.appendChild(makeChip(c, 'visited')); });
+    });
+
+    // Wish list
+    var wished = codes.filter(function (c) { return state.wish.has(c); })
+      .sort(function (a, b) { return names[a].localeCompare(names[b]); });
+    el.wishchips.replaceChildren();
+    if (!wished.length) el.wishchips.appendChild(emptyNote('Switch to Wish list above, then tap places you want to see.'));
+    wished.forEach(function (c) { el.wishchips.appendChild(makeChip(c, 'wish')); });
+
+    // Latest trip and the dates editor
+    var last = latestTrip();
+    el.last.textContent = last ? names[last.code] + ', ' + fmt(last.date, false) : '–';
+    renderTrips();
+    renderCities();
+
+    // Banner, backup text, mode buttons
+    el.sample.hidden = !state.sample;
+    el.json.value = JSON.stringify({ visited: Array.from(state.visited).sort(), wish: Array.from(state.wish).sort(), dates: state.dates, cities: Array.from(state.cities).sort() });
+    el.modeVisited.setAttribute('aria-pressed', mode === 'visited');
+    el.modeWish.setAttribute('aria-pressed', mode === 'wish');
+  }
+
+  function statusLabel(code) {
+    return state.visited.has(code) ? 'Visited' : state.wish.has(code) ? 'Wish list' : 'Not marked';
+  }
+
+  function openSection(code) {
+    var s = sections[continentOf[code] || 'Other'];
+    if (s) s.d.open = true;
+  }
+
+  /* ============ 7. WHAT THE USER DOES ============ */
+  // Tap on the map: add the country to the current list, or take it off.
+  function toggle(code) {
+    var list = mode === 'visited' ? state.visited : state.wish;
+    var other = mode === 'visited' ? state.wish : state.visited;
+    var message;
+    if (list.has(code)) {
+      list.delete(code);
+      message = names[code] + ' removed.';
+    } else {
+      list.add(code);
+      other.delete(code);
+      message = names[code] + ' added to ' + (mode === 'visited' ? 'Visited' : 'your wish list') + '.';
+      if (mode === 'visited') { openSection(code); selected = code; }
+    }
+    commit();
+    el.readout.textContent = message;
+  }
+
+  el.svg.addEventListener('click', function (e) {
+    var p = e.target.closest('path[data-code]');
+    if (p) toggle(p.getAttribute('data-code'));
+  });
+  el.svg.addEventListener('pointerover', function (e) {
+    var p = e.target.closest('path[data-code]');
+    if (p) {
+      var c = p.getAttribute('data-code');
+      el.readout.textContent = names[c] + ' · ' + statusLabel(c);
+    }
+  });
+
+  // Buttons inside the chips (remove / mark as visited)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-action]');
+    if (!b) return;
+    var code = b.getAttribute('data-code');
+    var action = b.getAttribute('data-action');
+    if (action === 'select') {
+      selected = code;
+      render();
+      el.trips.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (action === 'removeDate') {
+      var gone = b.getAttribute('data-date');
+      var left = (state.dates[code] || []).filter(function (d) { return d !== gone; });
+      if (left.length) state.dates[code] = left; else delete state.dates[code];
+      commit();
+      return;
+    }
+    if (action === 'promote') {
+      state.wish.delete(code); state.visited.add(code); openSection(code); selected = code;
+    } else {
+      state.visited.delete(code); state.wish.delete(code);
+    }
+    commit();
+  });
+
+  el.modeVisited.addEventListener('click', function () { mode = 'visited'; render(); el.readout.textContent = 'Taps now mark places as visited.'; });
+  el.modeWish.addEventListener('click', function () { mode = 'wish'; render(); el.readout.textContent = 'Taps now add places to your wish list.'; });
+
+  // Add by name
+  el.form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = el.place.value.trim().toLowerCase();
+    if (!q) return;
+    var code = codes.find(function (c) { return names[c].toLowerCase() === q; });
+    if (!code) { el.addmsg.textContent = 'No place called "' + el.place.value.trim() + '" on this map. Pick one from the suggestions.'; return; }
+    var list = mode === 'visited' ? state.visited : state.wish;
+    var other = mode === 'visited' ? state.wish : state.visited;
+    list.add(code); other.delete(code);
+    if (mode === 'visited') { openSection(code); selected = code; }
+    commit();
+    el.addmsg.textContent = names[code] + ' added to ' + (mode === 'visited' ? 'Visited' : 'your wish list') + '.';
+    el.place.value = '';
+  });
+
+  // Add a trip date to the selected country.
+  el.tripForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = el.tripDate.value;
+    if (!selected || !DATE_RE.test(v)) { el.tripMsg.textContent = 'Pick a date first.'; return; }
+    var list = state.dates[selected] || (state.dates[selected] = []);
+    if (list.indexOf(v) !== -1) { el.tripMsg.textContent = 'That date is already listed.'; return; }
+    list.push(v);
+    list.sort();
+    var name = names[selected];
+    commit();
+    el.tripMsg.textContent = 'Date added to ' + name + '.';
+    el.tripDate.value = '';
+  });
+
+  // Zoom: make the SVG wider than its box and let the box scroll.
+  var zoom = 1;
+  function setZoom(next) {
+    next = Math.min(8, Math.max(1, next));
+    var cx = (el.stage.scrollLeft + el.stage.clientWidth / 2) / el.svg.clientWidth;
+    var cy = (el.stage.scrollTop + el.stage.clientHeight / 2) / el.svg.clientHeight;
+    zoom = next;
+    el.svg.style.width = (zoom * 100) + '%';
+    el.stage.scrollLeft = cx * el.svg.clientWidth - el.stage.clientWidth / 2;
+    el.stage.scrollTop = cy * el.svg.clientHeight - el.stage.clientHeight / 2;
+    el.zoomLabel.textContent = Math.round(zoom * 100) + '%';
+  }
+  el.zoomIn.addEventListener('click', function () { setZoom(zoom * 1.5); });
+  el.zoomOut.addEventListener('click', function () { setZoom(zoom / 1.5); });
+
+  // Zoom so that a group of countries fills the box, using the countries' own outlines.
+  function showRegion(list) {
+    var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    list.forEach(function (c) {
+      if (!shapes[c]) return;
+      var b = shapes[c].getBBox();
+      x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y);
+      x2 = Math.max(x2, b.x + b.width); y2 = Math.max(y2, b.y + b.height);
+    });
+    if (!isFinite(x1)) return;
+    var bw = x2 - x1, bh = y2 - y1;
+    setZoom(Math.min(vbW / bw, vbH / bh) * 0.92);
+    el.stage.scrollLeft = (x1 + bw / 2 - vbX) * el.svg.clientWidth / vbW - el.stage.clientWidth / 2;
+    el.stage.scrollTop = (y1 + bh / 2 - vbY) * el.svg.clientHeight / vbH - el.stage.clientHeight / 2;
+  }
+  // Europe view leaves out Russia (it stretches far into Asia), Iceland and Svalbard.
+  var EUROPE_VIEW = (groups['Europe'] || []).filter(function (c) { return c !== 'RU' && c !== 'IS' && c !== 'SJ'; });
+  $('zoomEurope').addEventListener('click', function () { showRegion(EUROPE_VIEW); });
+  $('zoomWorld').addEventListener('click', function () {
+    setZoom(1);
+    el.stage.scrollLeft = 0; el.stage.scrollTop = 0;
+  });
+
+  // Clearing
+  function clearAll() {
+    state.visited.clear(); state.wish.clear();
+    commit();
+    el.readout.textContent = 'Map cleared.';
+  }
+  $('clearSample').addEventListener('click', clearAll);
+
+  var clearBtn = $('clearAll'), armed = false, timer = null;
+  function disarm() { armed = false; clearBtn.textContent = 'Clear all'; }
+  clearBtn.addEventListener('click', function () {
+    if (!armed) {
+      armed = true;
+      clearBtn.textContent = 'Tap again to clear everything';
+      timer = setTimeout(disarm, 4000);
+      return;
+    }
+    clearTimeout(timer); disarm(); clearAll();
+  });
+
+  // Backup and restore
+  $('copyJson').addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(el.json.value).then(
+        function () { el.bmsg.textContent = 'Copied.'; },
+        function () { el.json.select(); el.bmsg.textContent = 'Select the text and copy it.'; }
+      );
+    } else {
+      el.json.select(); el.bmsg.textContent = 'Select the text and copy it.';
+    }
+  });
+  $('importJson').addEventListener('click', function () {
+    try {
+      var o = JSON.parse(el.json.value);
+      if (!o || !Array.isArray(o.visited)) throw new Error('wrong shape');
+      state.visited = new Set(known(o.visited));
+      state.wish = new Set(known(o.wish).filter(function (c) { return !state.visited.has(c); }));
+      state.dates = cleanDates(o.dates, state.visited);
+      state.cities = new Set(cleanCities(o.cities));
+      buildCities();
+      commit();
+      el.bmsg.textContent = 'Restored ' + state.visited.size + ' visited places.';
+    } catch (err) {
+      el.bmsg.textContent = 'That text is not a valid backup. Paste the JSON you copied earlier.';
+    }
+  });
+
+  /* ============ 9. CITIES ============ */
+  var cityFromFile = false;        // must be set before loadCityData() runs
+  var cityData = loadCityData();   // [{ key, cc, name, pop }]
+  var cityEls = {};              // key -> checkbox
+  var cityRows = {};               // key -> label row
+  var cityGroupEls = {};           // country code -> { d, tally, keys }
+
+  function cityKey(cc, name) { return cc + ':' + name; }
+  function countryName(cc) { return names[cc] || cc; }
+
+  function starterCities() {
+    var out = [];
+    Object.keys(STARTER_CITIES).forEach(function (cc) {
+      STARTER_CITIES[cc].split(';').forEach(function (name) {
+        out.push({ key: cityKey(cc, name), cc: cc, name: name, pop: 0 });
+      });
+    });
+    return out;
+  }
+
+  // A list loaded from the GeoNames file is saved in the browser; otherwise use the built-in list.
+  function loadCityData() {
+    try {
+      var raw = localStorage.getItem(CITY_KEY);
+      if (raw) {
+        var rows = JSON.parse(raw);
+        if (Array.isArray(rows) && rows.length) {
+          cityFromFile = true;
+          return rows.filter(Array.isArray).map(function (r) {
+            return { key: cityKey(r[1], r[0]), cc: r[1], name: r[0], pop: r[2] || 0 };
+          });
+        }
+      }
+    } catch (err) { /* fall back to the built-in list */ }
+    return starterCities();
+  }
+
+  // Ticked cities that are missing from the list (after loading a different list) stay visible.
+  function withSavedCities(list) {
+    var have = {};
+    list.forEach(function (c) { have[c.key] = true; });
+    state.cities.forEach(function (key) {
+      if (have[key]) return;
+      var i = key.indexOf(':');
+      list.push({ key: key, cc: key.slice(0, i), name: key.slice(i + 1), pop: 0 });
+    });
+    return list;
+  }
+
+  // Which GeoNames rows count as Europe. Turkey is Asia in this app, except its European side.
+  function inEurope(cc, lat, lng) {
+    if (continentOf[cc] === 'Europe') return cc !== 'RU' || lng <= 60;
+    return cc === 'TR' && lng < 29 && lat > 40.8;
+  }
+
+  // GeoNames files are tab separated: column 2 is the plain-letter name, 4 and 5 are
+  // latitude and longitude, 8 is the country code, 14 is the population.
+  function parseGeoNames(text) {
+    var best = {};
+    text.split('\n').forEach(function (line) {
+      var c = line.split('\t');
+      if (c.length < 15) return;
+      var pop = parseInt(c[14], 10), cc = c[8];
+      if (!(pop >= 40000) || !inEurope(cc, parseFloat(c[4]), parseFloat(c[5]))) return;
+      var name = c[2] || c[1], key = cityKey(cc, name);
+      if (!best[key] || best[key][2] < pop) best[key] = [name, cc, pop];
+    });
+    return Object.keys(best).map(function (k) { return best[k]; });
+  }
+
+  function buildCities() {
+    cityData = withSavedCities(cityData);
+    el.cityGroups.replaceChildren();
+    cityEls = {}; cityRows = {}; cityGroupEls = {};
+
+    var byCountry = {};
+    cityData.forEach(function (c) { (byCountry[c.cc] = byCountry[c.cc] || []).push(c); });
+    var ccs = Object.keys(byCountry).sort(function (a, b) { return countryName(a).localeCompare(countryName(b)); });
+
+    ccs.forEach(function (cc) {
+      var list = byCountry[cc];
+      // Biggest first when populations are known; otherwise keep the order of the built-in list.
+      if (list.some(function (c) { return c.pop; })) list.sort(function (a, b) { return b.pop - a.pop; });
+
+      var d = document.createElement('details');
+      d.className = 'cont';
+      var s = document.createElement('summary');
+      var title = document.createElement('span');
+      title.textContent = countryName(cc);
+      var tally = document.createElement('span');
+      tally.className = 'tally';
+      s.appendChild(title); s.appendChild(tally);
+      var box = document.createElement('div');
+      box.className = 'citylist';
+
+      list.forEach(function (c) {
+        var row = document.createElement('label');
+        row.className = 'city';
+        row.setAttribute('data-search', (c.name + ' ' + countryName(cc)).toLowerCase());
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.setAttribute('data-city', c.key);
+        var nm = document.createElement('span');
+        nm.className = 'cname';
+        nm.textContent = c.name;
+        row.appendChild(cb); row.appendChild(nm);
+        if (c.pop) {
+          var p = document.createElement('span');
+          p.className = 'cpop';
+          p.textContent = c.pop.toLocaleString();
+          row.appendChild(p);
+        }
+        box.appendChild(row);
+        cityEls[c.key] = cb;
+        cityRows[c.key] = row;
+      });
+
+      d.appendChild(s); d.appendChild(box);
+      el.cityGroups.appendChild(d);
+      cityGroupEls[cc] = { d: d, tally: tally, keys: list.map(function (c) { return c.key; }) };
+    });
+
+    el.citySource.textContent = cityFromFile
+      ? 'Complete list from GeoNames: ' + cityData.length + ' European cities with more than 40,000 people. Populations are shown on the right.'
+      : 'Built-in list of ' + cityData.length + ' larger European cities. It may include a few places just under 40,000 and miss some smaller ones. Load the complete list at the bottom of this section.';
+  }
+
+  function renderCities() {
+    var n = 0;
+    Object.keys(cityEls).forEach(function (key) {
+      var on = state.cities.has(key);
+      cityEls[key].checked = on;
+      if (on) n++;
+    });
+    Object.keys(cityGroupEls).forEach(function (cc) {
+      var g = cityGroupEls[cc];
+      var k = g.keys.filter(function (key) { return state.cities.has(key); }).length;
+      g.tally.textContent = k + ' / ' + g.keys.length;
+    });
+    el.cityCountText.textContent = n + ' of ' + Object.keys(cityEls).length + ' cities visited';
+    el.citycount.textContent = n;
+  }
+
+  // Search box and "Visited only": hide the rows that do not match.
+  function applyCityFilter() {
+    var q = el.citySearch.value.trim().toLowerCase();
+    var only = el.cityOnly.checked;
+    Object.keys(cityGroupEls).forEach(function (cc) {
+      var g = cityGroupEls[cc], any = false;
+      g.keys.forEach(function (key) {
+        var row = cityRows[key];
+        var show = (!q || row.getAttribute('data-search').indexOf(q) !== -1) && (!only || state.cities.has(key));
+        row.hidden = !show;
+        if (show) any = true;
+      });
+      g.d.hidden = !any;
+      g.d.open = !!(q || only) && any;
+    });
+  }
+  el.citySearch.addEventListener('input', applyCityFilter);
+  el.cityOnly.addEventListener('change', applyCityFilter);
+
+  // Ticking a city also marks its country as visited. Unticking leaves the country alone.
+  el.cityGroups.addEventListener('change', function (e) {
+    var cb = e.target.closest('input[data-city]');
+    if (!cb) return;
+    var key = cb.getAttribute('data-city');
+    var cc = key.slice(0, key.indexOf(':'));
+    if (cb.checked) {
+      state.cities.add(key);
+      if (names[cc] && !state.visited.has(cc)) {
+        state.visited.add(cc);
+        state.wish.delete(cc);
+        openSection(cc);
+      }
+    } else {
+      state.cities.delete(key);
+    }
+    commit();
+  });
+
+  // Load a GeoNames file chosen by the user.
+  el.cityFile.addEventListener('change', function () {
+    var file = el.cityFile.files && el.cityFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var rows = parseGeoNames(String(reader.result));
+      if (rows.length < 100) {
+        el.cityLoadMsg.textContent = 'That does not look like cities15000.txt, so nothing changed. If you have the .zip file, unzip it first.';
+        return;
+      }
+      try { localStorage.setItem(CITY_KEY, JSON.stringify(rows)); } catch (err) { /* works for this visit only */ }
+      cityFromFile = true;
+      cityData = rows.map(function (r) { return { key: cityKey(r[1], r[0]), cc: r[1], name: r[0], pop: r[2] }; });
+      buildCities();
+      render();
+      applyCityFilter();
+      el.cityLoadMsg.textContent = 'Loaded ' + rows.length + ' European cities above 40,000 people.';
+    };
+    reader.onerror = function () { el.cityLoadMsg.textContent = 'The file could not be read.'; };
+    reader.readAsText(file);
+  });
+
+  buildCities();
+
+  /* ============ 8. START ============ */
+  render();
+  order.forEach(function (name) {
+    sections[name].d.open = groups[name].some(function (c) { return state.visited.has(c); });
+  });
+})();
+</script>
+
+<script>
+  // Lets the app work offline once it has been opened with internet (see sw.js).
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* the app still works online */ });
+    });
+  }
+</script>
+</body>
+</html>
